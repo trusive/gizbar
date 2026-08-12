@@ -94,7 +94,7 @@ module Builders
       source_format: :mt940,
       source_dialect: :mbank_retail,
       gizbar_version: Gizbar::VERSION,
-      unparsed_ratio: 0.0,
+      unparsed_count: 0,
       raw: ":20:MT940"
     }.merge(overrides))
   end

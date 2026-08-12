@@ -41,4 +41,14 @@ class TransactionTest < Minitest::Test
       assert_respond_to transaction, field
     end
   end
+
+  # Data members cannot be named with a question mark, so a boolean field reads
+  # as a noun unless a predicate is spelled out beside it.
+  def test_boolean_fields_have_predicates
+    assert_predicate build_transaction(reversal: true), :reversal?
+    refute_predicate build_transaction(reversal: false), :reversal?
+    assert_predicate build_transaction(status: :booked), :booked?
+    assert_predicate build_transaction(status: :pending), :pending?
+    refute_predicate build_transaction(status: :pending), :booked?
+  end
 end

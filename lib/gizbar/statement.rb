@@ -52,15 +52,19 @@ module Gizbar
     # @return [String] the version of this library that produced the statement
     :gizbar_version,
 
-    # @return [Float] fraction of entries whose description the dialect could not
-    #   decompose and had to hand back raw, between 0.0 and 1.0.
+    # @return [Integer] how many entries the dialect could not decompose and had
+    #   to hand back raw.
     #
     #   Unlike an unbalanced statement, this is not an error: losing a
     #   counterparty name is survivable in a way that losing a transaction is
     #   not, so a description that makes no sense degrades rather than raises.
-    #   It is a signal to watch — a ratio that climbs from 0.0 means the bank
+    #   It is a signal to watch — a count that climbs off zero means the bank
     #   changed its format.
-    :unparsed_ratio,
+    #
+    #   A count rather than a ratio, so that `unparsed_count.zero?` is an exact
+    #   question. {#unparsed_ratio} divides it for reporting, and is the only
+    #   Float this contract produces.
+    :unparsed_count,
 
     # @return [String] the slice of the input this statement was built from
     :raw
@@ -81,18 +85,6 @@ module Gizbar
     # @see Gizbar::CurrencyMismatchError
     def foreign_currency_transactions
       booked_transactions.reject { |transaction| transaction.currency == currency }
-    end
-
-    # @return [Array<Gizbar::Balance>] the balances this statement reports
-    def balances
-      [opening_balance, closing_balance, available_balance].compact
-    end
-
-    # @raise [Gizbar::CurrencyMismatchError] before any total is computed across
-    #   amounts that cannot meaningfully be added
-    def assert_single_currency!
-      offending = foreign_currency_transactions
-      raise CurrencyMismatchError.in_statement(self, offending) unless offending.empty?
     end
 
     # @return [Gizbar::Money] nothing, in this statement's currency
@@ -135,6 +127,14 @@ module Gizbar
       balance_delta.zero?
     end
 
+    # @return [Float] {#unparsed_count} over the number of entries, 0.0 on an
+    #   empty statement
+    def unparsed_ratio
+      return 0.0 if transactions.empty?
+
+      unparsed_count.fdiv(transactions.size)
+    end
+
     # @return [Hash{String=>Array<Gizbar::Transaction>}] entries that belong to
     #   one economic event, keyed by {Gizbar::Transaction#group_key}. Entries
     #   with no group key are left out entirely — they stand alone by definition.
@@ -144,6 +144,13 @@ module Gizbar
     end
 
     private
+
+    # @raise [Gizbar::CurrencyMismatchError] before any total is computed across
+    #   amounts that cannot meaningfully be added
+    def assert_single_currency!
+      offending = foreign_currency_transactions
+      raise CurrencyMismatchError.in_statement(self, offending) unless offending.empty?
+    end
 
     # Every total goes through here, so the currency check cannot be forgotten
     # by whoever adds the next one.

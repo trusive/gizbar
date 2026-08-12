@@ -28,6 +28,10 @@ not change values already returned.
 - `Transaction#idempotency_key` for deduplicating repeated and overlapping
   imports, with `idempotency_strategy` saying how much to trust it.
 - `Gizbar::Normalize`, opt-in tidying that the parsing path never calls.
+- `Statement#unparsed_count`, an exact count, with `#unparsed_ratio` derived
+  from it — the only Float the contract produces.
+- `Transaction#reversal?`, `#booked?` and `#pending?`, since a Data member
+  cannot be named with a question mark.
 - `Gizbar::Money`: an amount and its currency, which are never useful apart.
   Combining across currencies raises rather than returning a number that means
   nothing, in a caller's arithmetic as much as in this library's. Amounts are

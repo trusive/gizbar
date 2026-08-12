@@ -123,8 +123,9 @@ end
 
 An unrecognised *description* is the opposite case and does not raise. Losing a
 counterparty name is survivable in a way that losing an entry is not, so the
-entry imports with its text intact and `statement.unparsed_ratio` reports the
-proportion. A ratio that climbs off `0.0` means the bank changed its format.
+entry imports with its text intact and `statement.unparsed_count` reports how
+many. A count that climbs off zero means the bank changed its format;
+`unparsed_ratio` divides it by the entry count for reporting.
 
 ## Deduplicating repeated imports
 

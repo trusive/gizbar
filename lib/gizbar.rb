@@ -16,12 +16,14 @@ require_relative "gizbar/dialects"
 # consumer reading only CAMT.053 never loads the MT940 stack, and vice versa.
 module Gizbar
   # Format name to the file that implements it and the class it defines.
+  # @api private
   BACKENDS = {
     mt940: ["gizbar/backends/mt940", :Mt940]
   }.freeze
 
   # Enough of the input to tell formats apart. Detection reads the beginning of
   # the file, which is where every format this library reads announces itself.
+  # @api private
   DETECTION_WINDOW = 4096
 
   class << self

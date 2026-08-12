@@ -163,6 +163,14 @@ module Gizbar
 
     def debit? = credit_debit == :debit
 
+    # Data members cannot be named with a question mark, so the predicates are
+    # spelled out rather than left to read as nouns.
+    def reversal? = reversal
+
+    def booked? = status == :booked
+
+    def pending? = status == :pending
+
     # @return [Gizbar::Money] positive for money in, negative for money out.
     #   Sum these rather than {#amount}: adding Money across currencies raises
     #   where adding BigDecimals would quietly produce a number meaning nothing.

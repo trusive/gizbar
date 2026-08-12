@@ -31,6 +31,7 @@ class GoldenFileTest < Minitest::Test
   end
 
   def test_every_description_was_understood
+    assert_equal 0, @statement.unparsed_count
     assert_in_delta 0.0, @statement.unparsed_ratio
   end
 

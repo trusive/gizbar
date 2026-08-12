@@ -104,4 +104,17 @@ class StatementTest < Minitest::Test
 
     assert_match(/keyword arguments only/, error.message)
   end
+
+  # A count is an exact question; a ratio is a Float and 1/3 has no exact
+  # answer. The count is what is stored and the ratio is derived from it.
+  def test_reports_undecomposed_descriptions_as_a_count
+    statement = build_statement(transactions: Array.new(3) { build_transaction }, unparsed_count: 1)
+
+    assert_equal 1, statement.unparsed_count
+    assert_in_delta(1.0 / 3, statement.unparsed_ratio)
+  end
+
+  def test_the_ratio_is_zero_on_an_empty_statement
+    assert_in_delta 0.0, build_statement(transactions: []).unparsed_ratio
+  end
 end

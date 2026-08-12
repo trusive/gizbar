@@ -11,6 +11,7 @@ module Gizbar
   # Prepended to the singleton class rather than defined as `self.new`, because
   # `Data.define` puts `new` on the singleton itself and a plain override would
   # have no `super` to call.
+  # @api private
   module KeywordOnly
     def new(*positional, **keywords)
       unless positional.empty?

@@ -114,7 +114,7 @@ module Gizbar
           source_format: FORMAT,
           source_dialect: dialect.class.dialect_name,
           gizbar_version: VERSION,
-          unparsed_ratio: unparsed_ratio(built),
+          unparsed_count: unparsed_count(built),
           raw: statement.source
         )
       end
@@ -276,10 +276,8 @@ module Gizbar
               "An entry was dropped, which means the statement would import incomplete."
       end
 
-      def unparsed_ratio(built)
-        return 0.0 if built.empty?
-
-        built.count { |(_, parsed)| !parsed }.fdiv(built.size)
+      def unparsed_count(built)
+        built.count { |(_, parsed)| !parsed }
       end
 
       def decimal(value)
