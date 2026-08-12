@@ -122,12 +122,14 @@ module Gizbar
           operation: resolve_operation(code, description),
           operation_code: code || context[:operation_code],
           operation_code_description: description,
+          purpose_code: presence(tags["PURP"]),
           counterparty_name: join_wrapped(subfields, "32", "33"),
           counterparty_address: join_wrapped(subfields, "62", "63"),
           counterparty_iban: Normalize.iban(subfields["38"]),
           title: title,
           invoice_number: presence(tags["INV"]),
           payer_tax_id: presence(tags["IDC"]),
+          mandate_reference: presence(tags["IDP"]),
           vat_amount: to_decimal(tags["VAT"]),
           remittance_tags: tags,
           group_key: group_key(tags, context),
@@ -169,8 +171,13 @@ module Gizbar
         presence(joined)
       end
 
+      # Values keep their own slashes — an invoice number is "FV 1/2026" — but not
+      # the ones that separate one tag's value from the next. mBank writes
+      # "/PURP/OTHR///ROC/..." where the value is "OTHR" and the rest is
+      # punctuation. The whole field is still on the transaction verbatim as its
+      # title, so nothing is lost by tidying the parsed form.
       def remittance_tags(title)
-        title.to_s.scan(REMITTANCE_TAG).to_h
+        title.to_s.scan(REMITTANCE_TAG).to_h { |tag, value| [tag, value.sub(%r{/+\z}, "")] }
       end
 
       def to_decimal(value)

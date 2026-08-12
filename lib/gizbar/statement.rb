@@ -66,19 +66,42 @@ module Gizbar
   ) do
     singleton_class.prepend(KeywordOnly)
 
+    # Entries that moved the balance. A pending entry is not in the closing
+    # balance yet, so counting it would break the one check that proves nothing
+    # was lost.
+    #
+    # @return [Array<Gizbar::Transaction>]
+    def booked_transactions
+      transactions.select { |transaction| transaction.status == :booked }
+    end
+
+    # @return [Array<Gizbar::Transaction>] booked entries denominated in
+    #   something other than the account's currency, which should never happen
+    # @see Gizbar::CurrencyMismatchError
+    def foreign_currency_transactions
+      booked_transactions.reject { |transaction| transaction.currency == currency }
+    end
+
+    # @raise [Gizbar::CurrencyMismatchError] before any total is computed across
+    #   amounts that cannot meaningfully be added
+    def assert_single_currency!
+      offending = foreign_currency_transactions
+      raise CurrencyMismatchError.new(self, offending) unless offending.empty?
+    end
+
     # @return [BigDecimal] sum of everything credited to the account
     def credit_total
-      transactions.select(&:credit?).sum(BigDecimal(0), &:amount)
+      sum_of(booked_transactions.select(&:credit?), &:amount)
     end
 
     # @return [BigDecimal] sum of everything debited from the account
     def debit_total
-      transactions.select(&:debit?).sum(BigDecimal(0), &:amount)
+      sum_of(booked_transactions.select(&:debit?), &:amount)
     end
 
     # @return [BigDecimal] net movement over the period, signed
     def net_total
-      transactions.sum(BigDecimal(0), &:signed_amount)
+      sum_of(booked_transactions, &:signed_amount)
     end
 
     # @return [BigDecimal] what the closing balance should be, from the opening
@@ -107,6 +130,15 @@ module Gizbar
     def transaction_groups
       transactions.reject { |transaction| transaction.group_key.nil? }
                   .group_by(&:group_key)
+    end
+
+    private
+
+    # Every total goes through here, so the currency check cannot be forgotten
+    # by whoever adds the next one.
+    def sum_of(entries, &amount)
+      assert_single_currency!
+      entries.sum(BigDecimal(0), &amount)
     end
   end
 end

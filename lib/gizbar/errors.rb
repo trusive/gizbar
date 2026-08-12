@@ -14,6 +14,37 @@ module Gizbar
   # a statement with no closing balance, a field the format requires missing.
   class MalformedInputError < Error; end
 
+  # Raised when a statement holds an amount in a currency other than its own.
+  #
+  # Statement totals add entries together, so an entry denominated in something
+  # else would make them meaningless — and {Gizbar::Statement#balanced?} would
+  # answer a question nobody asked. MT940 cannot produce this, because :61: has
+  # no currency of its own and the backend copies the statement's onto every
+  # entry. CAMT.053 can, which is why the check exists before that backend does.
+  #
+  # A converted payment is not this case: its booked amount is in the account's
+  # currency, and what it was converted from belongs in
+  # {Gizbar::Transaction#original_amount}. Reaching this error means a backend
+  # put an unconverted amount where a booked one belongs.
+  class CurrencyMismatchError < Error
+    # @return [Gizbar::Statement]
+    attr_reader :statement
+    # @return [Array<Gizbar::Transaction>] the entries that do not belong
+    attr_reader :offending
+
+    def initialize(statement, offending)
+      @statement = statement
+      @offending = offending
+      super(
+        "Statement #{statement.number.inspect} is in #{statement.currency}, but " \
+        "#{offending.size} of its #{statement.transactions.size} entries are in " \
+        "#{offending.map(&:currency).uniq.sort.join(", ")}. Totals across currencies " \
+        "are meaningless, so a booked amount must be in the statement's currency and " \
+        "the amount before conversion belongs in original_amount."
+      )
+    end
+  end
+
   # Raised when a statement's own arithmetic does not add up:
   #
   #   opening balance + sum of transactions != closing balance

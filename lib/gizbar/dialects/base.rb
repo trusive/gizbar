@@ -22,12 +22,14 @@ module Gizbar
         operation
         operation_code
         operation_code_description
+        purpose_code
         counterparty_name
         counterparty_address
         counterparty_iban
         title
         invoice_number
         payer_tax_id
+        mandate_reference
         vat_amount
         remittance_tags
         group_key
@@ -84,12 +86,14 @@ module Gizbar
           operation: :unknown,
           operation_code: context[:operation_code],
           operation_code_description: nil,
+          purpose_code: nil,
           counterparty_name: nil,
           counterparty_address: nil,
           counterparty_iban: nil,
           title: "",
           invoice_number: nil,
           payer_tax_id: nil,
+          mandate_reference: nil,
           vat_amount: nil,
           remittance_tags: {},
           group_key: nil,

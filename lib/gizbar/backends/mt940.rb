@@ -178,6 +178,14 @@ module Gizbar
         built = Transaction.new(
           **context.slice(:date, :amount, :currency, :credit_debit),
           entry_date: transaction.entry_date || context[:date],
+          # MT940 states none of these. It reports a booked amount with no note
+          # of what it was converted from, and it has no concept of an entry that
+          # is not yet booked.
+          original_amount: nil,
+          original_currency: nil,
+          exchange_rate: nil,
+          status: :booked,
+          end_to_end_id: nil,
           **decomposed.slice(*Dialects::Base::CONTRACT_FIELDS),
           bank_reference: presence(transaction.data["bank_reference"]),
           customer_reference: customer_reference(transaction),

@@ -166,4 +166,27 @@ class MbankRetailTest < Minitest::Test
     refute result[:parsed]
     assert_equal "", result[:title]
   end
+
+  # A tag's own slashes belong to its value; the ones strung between tags do
+  # not. mBank writes "/PURP/OTHR///ROC/..." where the purpose is "OTHR".
+  def test_separator_slashes_are_not_part_of_a_value
+    details = "222~00B222PRZELEW WALUTOWY PRZYCH~20/PURP/OTHR///ROC/5550001111///URI/FV 0006/2026"
+    result = call(details)
+
+    assert_equal "OTHR", result[:purpose_code]
+    assert_equal "5550001111", result[:remittance_tags].fetch("ROC")
+  end
+
+  # /IDP/ appears only on a direct debit, which the statement this was written
+  # against contains none of. The path exists so that the first one does not
+  # arrive as an unmapped tag.
+  def test_reads_a_direct_debit_mandate
+    result = call("150~00B150X~20/VAT/10,00/IDC/1234567890/INV/FV 0001/2026/IDP/MANDATE-0001")
+
+    assert_equal "MANDATE-0001", result[:mandate_reference]
+  end
+
+  def test_has_no_mandate_when_the_payment_is_not_a_direct_debit
+    assert_nil call("150~00B150X~20/IDC/1234567890/INV/FV 0005/2026")[:mandate_reference]
+  end
 end

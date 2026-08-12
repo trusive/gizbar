@@ -28,3 +28,13 @@ not change values already returned.
 - `Transaction#idempotency_key` for deduplicating repeated and overlapping
   imports, with `idempotency_strategy` saying how much to trust it.
 - `Gizbar::Normalize`, opt-in tidying that the parsing path never calls.
+- `Transaction#original_amount`, `#original_currency` and `#exchange_rate` for a
+  payment that was converted, so `#amount` can stay the booked amount in the
+  account's currency and totals stay addable.
+- `Transaction#status` (`:booked` / `:pending`), with `Statement` totals and
+  `#balanced?` counting only booked entries.
+- `Gizbar::CurrencyMismatchError`, raised instead of adding amounts in different
+  currencies together.
+- `Transaction#purpose_code`, `#mandate_reference` and `#end_to_end_id`. The
+  first two are read from mBank's `/PURP/` and `/IDP/` tags today; the third
+  waits for a format that supplies one.

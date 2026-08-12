@@ -22,14 +22,33 @@ module Gizbar
     # @return [Date] booking date — when the bank recorded it
     :entry_date,
 
-    # @return [BigDecimal] always positive; direction lives in {#credit_debit}
+    # @return [BigDecimal] always positive; direction lives in {#credit_debit}.
+    #   Always the *booked* amount — what the account was actually moved by.
     :amount,
-    # @return [String] ISO 4217 code. MT940 has no per-transaction currency, so
-    #   the MT940 backend copies it down from the statement's opening balance.
-    #   CAMT.053 does, and it can differ from the account currency.
+    # @return [String] ISO 4217 code, always the account's own. MT940 has no
+    #   per-transaction currency and the backend copies the statement's down.
+    #   CAMT.053 has one per entry, and the backend takes the booked amount so
+    #   that this stays the account's currency and totals stay addable.
     :currency,
     # @return [Symbol] :credit (money in) or :debit (money out)
     :credit_debit,
+
+    # @return [BigDecimal, nil] what the payment was before conversion, when it
+    #   was converted. nil when it was not, and nil for formats that do not say.
+    :original_amount,
+    # @return [String, nil] ISO 4217 code {#original_amount} is in
+    :original_currency,
+    # @return [BigDecimal, nil] the rate applied, when the format supplies one
+    :exchange_rate,
+
+    # @return [Symbol] :booked or :pending.
+    #
+    #   Only booked entries count towards a statement's totals and its balance
+    #   check, because a pending one is by definition not in the closing balance
+    #   yet. MT940 has no such notion and everything it carries is :booked;
+    #   CAMT.053 can report both in the same statement, which is why the
+    #   distinction is here before that backend is.
+    :status,
 
     # @return [Symbol] what kind of operation this is, in a vocabulary that does
     #   not depend on the bank — :transfer, :fee, :transfer_vat and so on.
@@ -39,6 +58,10 @@ module Gizbar
     :operation,
     # @return [String, nil] the bank's own code, verbatim, e.g. "150"
     :operation_code,
+    # @return [String, nil] why the payment was made, as a code the payer chose
+    #   from a standard list rather than free text — ISO 20022's external purpose
+    #   codes. mBank carries them on foreign transfers as a /PURP/ tag.
+    :purpose_code,
     # @return [String, nil] the bank's own description of that code, verbatim.
     #   Often truncated by the format — mBank's retail MT940 allows 23 characters,
     #   so "PRZELEW WALUTOWY PRZYCHODZĄCY" arrives as "PRZELEW WALUTOWY PRZYCH".
@@ -85,6 +108,17 @@ module Gizbar
     #   commonly fills this with the literal "NONREF", which the backends turn
     #   into nil.
     :customer_reference,
+    # @return [String, nil] the identifier the payer's system put on the payment
+    #   and which travels with it end to end, unchanged, through every bank that
+    #   handles it.
+    #
+    #   MT940 has nothing equivalent, which is the whole reason
+    #   {#idempotency_key} has to be derived. CAMT.053 carries it, and when it
+    #   does the key can stop being heuristic.
+    :end_to_end_id,
+    # @return [String, nil] the direct debit authorisation this payment was
+    #   collected under. mBank writes it as an /IDP/ tag.
+    :mandate_reference,
 
     # @return [String] stable identifier for deduplicating repeated imports.
     #   Deterministic: the same entry in two overlapping files yields the same

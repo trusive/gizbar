@@ -58,6 +58,15 @@ Two things are worth knowing before using them.
 `credit_debit`, and `signed_amount` combines the two. Nothing anywhere touches
 `Float`: summing 498 entries of a real statement as `Float` leaves a residue of
 about `2.5e-12`, which is enough to make the statement look unbalanced.
+Interpolating a `BigDecimal` gives `"0.126337e4"` — use `to_s("F")`.
+
+`amount` is always the **booked** amount, in the account's own currency, so
+totals are always addable. A converted payment keeps what it came from in
+`original_amount`, `original_currency` and `exchange_rate`; a total computed
+across two currencies raises `Gizbar::CurrencyMismatchError` rather than
+returning a number that means nothing. `status` is `:booked` or `:pending`, and
+only booked entries count towards totals and the balance check, because a
+pending one is not in the closing balance yet.
 
 **Text is verbatim.** Whatever the bank wrote is what comes back, including the
 mid-word truncation and stray spaces that fixed-width formats produce.
