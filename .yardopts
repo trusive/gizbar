@@ -1,0 +1,8 @@
+--title "Gizbar — bank statement parser"
+--markup markdown
+--readme README.md
+--no-private
+lib/**/*.rb
+-
+CHANGELOG.md
+LICENSE.txt

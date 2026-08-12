@@ -1,0 +1,112 @@
+require "bigdecimal"
+require_relative "keyword_only"
+
+module Gizbar
+  # One statement: an account, a period, the balances at each end of it, and the
+  # entries in between.
+  #
+  # A single input file often holds several of these — a bank exporting daily
+  # statements concatenates them into one download, and CAMT.053 repeats `<Stmt>`
+  # the same way. {Gizbar.parse} therefore returns an array, and each statement
+  # is checked on its own, because {#balanced?} is meaningless once entries from
+  # different statements are mixed together.
+  Statement = Data.define(
+    # @return [String] the account as the statement writes it, verbatim
+    :account_number,
+    # @return [String, nil] the same account as an IBAN, or nil when what the
+    #   statement carried was not one
+    :account_iban,
+
+    # @return [String, nil] the statement's own number. Not an identifier in
+    #   every dialect — mBank's retail MT940 puts the period start date here.
+    :number,
+    # @return [String, nil] sequence within the number, for statements split
+    #   across several files. nil when the dialect has no such concept.
+    :sequence,
+
+    # @return [String] ISO 4217 code for the account
+    :currency,
+
+    # @return [Gizbar::Balance] balance before the first entry
+    :opening_balance,
+    # @return [Gizbar::Balance] balance after the last entry
+    :closing_balance,
+    # @return [Gizbar::Balance, nil] funds actually available, which can differ
+    #   from the closing balance when entries are booked ahead of value date.
+    #   nil when the statement did not report one.
+    :available_balance,
+
+    # @return [Date] value date of the opening balance
+    :period_start,
+    # @return [Date] value date of the closing balance
+    :period_end,
+
+    # @return [Array<Gizbar::Transaction>] in the order the statement listed them
+    :transactions,
+
+    # @return [Symbol] :mt940, :camt053, …
+    :source_format,
+    # @return [Symbol] :mbank_retail, :mbank_company_net, :generic, …
+    :source_dialect,
+    # @return [String] the version of this library that produced the statement
+    :gizbar_version,
+
+    # @return [Float] fraction of entries whose description the dialect could not
+    #   decompose and had to hand back raw, between 0.0 and 1.0.
+    #
+    #   Unlike an unbalanced statement, this is not an error: losing a
+    #   counterparty name is survivable in a way that losing a transaction is
+    #   not, so a description that makes no sense degrades rather than raises.
+    #   It is a signal to watch — a ratio that climbs from 0.0 means the bank
+    #   changed its format.
+    :unparsed_ratio,
+
+    # @return [String] the slice of the input this statement was built from
+    :raw
+  ) do
+    singleton_class.prepend(KeywordOnly)
+
+    # @return [BigDecimal] sum of everything credited to the account
+    def credit_total
+      transactions.select(&:credit?).sum(BigDecimal(0), &:amount)
+    end
+
+    # @return [BigDecimal] sum of everything debited from the account
+    def debit_total
+      transactions.select(&:debit?).sum(BigDecimal(0), &:amount)
+    end
+
+    # @return [BigDecimal] net movement over the period, signed
+    def net_total
+      transactions.sum(BigDecimal(0), &:signed_amount)
+    end
+
+    # @return [BigDecimal] what the closing balance should be, from the opening
+    #   balance and the entries alone
+    def computed_closing_amount
+      opening_balance.signed_amount + net_total
+    end
+
+    # @return [BigDecimal] zero when the statement adds up. Anything else says
+    #   how much was lost or misread, which is usually enough to identify the
+    #   cause: one transaction's amount means an entry was dropped, twice an
+    #   amount means its sign was read backwards, and a few units in the last
+    #   decimal place means something was computed in floating point.
+    def balance_delta
+      computed_closing_amount - closing_balance.signed_amount
+    end
+
+    # @return [Boolean] whether the statement's own arithmetic holds
+    def balanced?
+      balance_delta.zero?
+    end
+
+    # @return [Hash{String=>Array<Gizbar::Transaction>}] entries that belong to
+    #   one economic event, keyed by {Gizbar::Transaction#group_key}. Entries
+    #   with no group key are left out entirely — they stand alone by definition.
+    def transaction_groups
+      transactions.reject { |transaction| transaction.group_key.nil? }
+                  .group_by(&:group_key)
+    end
+  end
+end

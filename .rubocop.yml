@@ -1,0 +1,72 @@
+plugins:
+  - rubocop-minitest
+  - rubocop-performance
+  - rubocop-rake
+
+AllCops:
+  TargetRubyVersion: 3.3
+  NewCops: disable
+
+Style/Documentation:
+  Enabled: false
+
+Style/FrozenStringLiteralComment:
+  Enabled: false
+
+Style/StringLiterals:
+  EnforcedStyle: double_quotes
+
+Style/StringLiteralsInInterpolation:
+  EnforcedStyle: double_quotes
+
+Style/EmptyMethod:
+  Enabled: false
+
+Style/CollectionMethods:
+  StyleGuide: "https://github.com/bbatsov/ruby-style-guide#map-find-select-reduce-size"
+  Enabled: true
+
+# The contracts are wide by design: they carry the union of what every supported
+# format can express, so a field missing from one format is nil rather than
+# absent. Data.define calls and the builders that fill them are long as a
+# consequence, and splitting them would only hide the shape.
+Metrics/MethodLength:
+  Max: 15
+  CountAsOne: [array, hash]
+  Exclude:
+    - "lib/gizbar/backends/**/*"
+    - "lib/gizbar/dialects/**/*"
+    - "test/**/*"
+
+Metrics/AbcSize:
+  Exclude:
+    # Tests assert on whole objects rather than one field at a time, which is
+    # the point: a change that drops a field across every entry passes a suite
+    # of single-field assertions.
+    - "test/**/*"
+    # Both build objects with a couple of dozen fields from a couple of dozen
+    # sources. Splitting the builders in half would satisfy the metric by hiding
+    # the shape of what is being built, which is the one thing worth seeing.
+    - "lib/gizbar/backends/**/*"
+    - "lib/gizbar/dialects/**/*"
+
+Metrics/ClassLength:
+  Max: 150
+  CountAsOne: [array, hash]
+  Exclude:
+    # A lookup table's size tracks the bank's code list, not its own complexity.
+    - "lib/gizbar/dialects/mbank_retail/operation_codes.rb"
+
+Metrics/ModuleLength:
+  Max: 150
+  CountAsOne: [array, hash]
+  Exclude:
+    - "lib/gizbar/dialects/mbank_retail/operation_codes.rb"
+
+Metrics/BlockLength:
+  Exclude:
+    - "test/**/*"
+
+# Statement and Transaction are Data.define calls with one keyword per field.
+Metrics/ParameterLists:
+  Enabled: false

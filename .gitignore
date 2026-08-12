@@ -1,0 +1,14 @@
+/.bundle/
+/.yardoc
+/_yardoc/
+/coverage/
+/doc/
+/pkg/
+/spec/reports/
+Gemfile.lock
+
+# Bank statements dropped here while working are production data and must never
+# be committed. Fixtures are written by hand instead, with fabricated account
+# numbers, tax ids and names.
+/tmp/*
+!/tmp/.gitkeep
