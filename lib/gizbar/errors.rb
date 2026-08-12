@@ -27,20 +27,42 @@ module Gizbar
   # {Gizbar::Transaction#original_amount}. Reaching this error means a backend
   # put an unconverted amount where a booked one belongs.
   class CurrencyMismatchError < Error
-    # @return [Gizbar::Statement]
+    # @return [Array<String>] the currencies that could not be combined
+    attr_reader :currencies
+    # @return [Gizbar::Statement, nil] set when the mismatch was found in a
+    #   statement rather than in a single arithmetic operation
     attr_reader :statement
     # @return [Array<Gizbar::Transaction>] the entries that do not belong
     attr_reader :offending
 
-    def initialize(statement, offending)
+    def initialize(message, currencies: [], statement: nil, offending: [])
+      @currencies = currencies
       @statement = statement
       @offending = offending
-      super(
+      super(message)
+    end
+
+    # Two amounts that cannot be combined.
+    def self.between(one, other)
+      new(
+        "Cannot combine #{one} and #{other}. Converting between currencies is a " \
+        "decision about rates and rounding that a statement parser has no business " \
+        "making silently.",
+        currencies: [one, other]
+      )
+    end
+
+    # A statement holding entries denominated in something other than its own
+    # currency.
+    def self.in_statement(statement, offending)
+      others = offending.map(&:currency).uniq.sort
+
+      new(
         "Statement #{statement.number.inspect} is in #{statement.currency}, but " \
         "#{offending.size} of its #{statement.transactions.size} entries are in " \
-        "#{offending.map(&:currency).uniq.sort.join(", ")}. Totals across currencies " \
-        "are meaningless, so a booked amount must be in the statement's currency and " \
-        "the amount before conversion belongs in original_amount."
+        "#{others.join(", ")}. A booked amount must be in the statement's currency; " \
+        "what a payment was converted from belongs in original_money.",
+        currencies: [statement.currency, *others], statement: statement, offending: offending
       )
     end
   end
@@ -73,20 +95,15 @@ module Gizbar
 
     def build_message(statement)
       "Statement #{statement.number.inspect} for #{statement.account_number.inspect} " \
-        "does not balance: #{arithmetic(statement)} " \
-        "(delta #{fmt(statement.balance_delta)} #{statement.currency})"
+        "does not balance: #{arithmetic(statement)} (delta #{statement.balance_delta})"
     end
 
     def arithmetic(statement)
-      "opening #{fmt(statement.opening_balance.signed_amount)} " \
-        "+ #{statement.transactions.size} transactions " \
-        "(#{fmt(statement.credit_total)} C, #{fmt(statement.debit_total)} D) " \
-        "= #{fmt(statement.computed_closing_amount)}, but the closing balance is " \
-        "#{fmt(statement.closing_balance.signed_amount)}"
-    end
-
-    def fmt(decimal)
-      decimal.to_s("F")
+      "opening #{statement.opening_balance.signed_money} " \
+        "+ #{statement.booked_transactions.size} transactions " \
+        "(#{statement.credit_total} in, #{statement.debit_total} out) " \
+        "= #{statement.computed_closing}, but the closing balance is " \
+        "#{statement.closing_balance.signed_money}"
     end
   end
 end

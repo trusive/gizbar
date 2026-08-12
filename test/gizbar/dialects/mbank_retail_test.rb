@@ -8,7 +8,8 @@ class MbankRetailTest < Minitest::Test
   end
 
   def call(details, **context)
-    @dialect.call(details, { account_number: ACCOUNT, date: Date.new(2026, 7, 1) }.merge(context))
+    defaults = { account_number: ACCOUNT, date: Date.new(2026, 7, 1), currency: "PLN" }
+    @dialect.call(details, defaults.merge(context))
   end
 
   def test_recognises_its_own_shape
@@ -89,7 +90,7 @@ class MbankRetailTest < Minitest::Test
 
     assert_equal "FV 0002/2026", result[:invoice_number]
     assert_equal "1234567890", result[:payer_tax_id]
-    assert_equal BigDecimal("236.24"), result[:vat_amount]
+    assert_equal money("236.24"), result[:vat_money]
   end
 
   # An invoice number contains a slash of its own, so a tag has to end where the
@@ -118,7 +119,7 @@ class MbankRetailTest < Minitest::Test
     result = call("150~00B150X~20/IDC/1234567890/INV/FV 0005/2026")
 
     assert_equal "FV 0005/2026", result[:invoice_number]
-    assert_nil result[:vat_amount]
+    assert_nil result[:vat_money]
   end
 
   def test_groups_on_the_payer_and_the_invoice

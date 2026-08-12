@@ -1,5 +1,6 @@
 require "bigdecimal"
 require_relative "keyword_only"
+require_relative "money"
 
 module Gizbar
   # One statement: an account, a period, the balances at each end of it, and the
@@ -82,41 +83,51 @@ module Gizbar
       booked_transactions.reject { |transaction| transaction.currency == currency }
     end
 
+    # @return [Array<Gizbar::Balance>] the balances this statement reports
+    def balances
+      [opening_balance, closing_balance, available_balance].compact
+    end
+
     # @raise [Gizbar::CurrencyMismatchError] before any total is computed across
     #   amounts that cannot meaningfully be added
     def assert_single_currency!
       offending = foreign_currency_transactions
-      raise CurrencyMismatchError.new(self, offending) unless offending.empty?
+      raise CurrencyMismatchError.in_statement(self, offending) unless offending.empty?
     end
 
-    # @return [BigDecimal] sum of everything credited to the account
+    # @return [Gizbar::Money] nothing, in this statement's currency
+    def zero
+      Money.zero(currency)
+    end
+
+    # @return [Gizbar::Money] sum of everything credited to the account
     def credit_total
-      sum_of(booked_transactions.select(&:credit?), &:amount)
+      sum_of(booked_transactions.select(&:credit?), &:money)
     end
 
-    # @return [BigDecimal] sum of everything debited from the account
+    # @return [Gizbar::Money] sum of everything debited from the account
     def debit_total
-      sum_of(booked_transactions.select(&:debit?), &:amount)
+      sum_of(booked_transactions.select(&:debit?), &:money)
     end
 
-    # @return [BigDecimal] net movement over the period, signed
+    # @return [Gizbar::Money] net movement over the period, signed
     def net_total
-      sum_of(booked_transactions, &:signed_amount)
+      sum_of(booked_transactions, &:signed_money)
     end
 
-    # @return [BigDecimal] what the closing balance should be, from the opening
-    #   balance and the entries alone
-    def computed_closing_amount
-      opening_balance.signed_amount + net_total
+    # @return [Gizbar::Money] what the closing balance should be, from the
+    #   opening balance and the entries alone
+    def computed_closing
+      opening_balance.signed_money + net_total
     end
 
-    # @return [BigDecimal] zero when the statement adds up. Anything else says
+    # @return [Gizbar::Money] zero when the statement adds up. Anything else says
     #   how much was lost or misread, which is usually enough to identify the
     #   cause: one transaction's amount means an entry was dropped, twice an
     #   amount means its sign was read backwards, and a few units in the last
     #   decimal place means something was computed in floating point.
     def balance_delta
-      computed_closing_amount - closing_balance.signed_amount
+      computed_closing - closing_balance.signed_money
     end
 
     # @return [Boolean] whether the statement's own arithmetic holds
@@ -136,9 +147,9 @@ module Gizbar
 
     # Every total goes through here, so the currency check cannot be forgotten
     # by whoever adds the next one.
-    def sum_of(entries, &amount)
+    def sum_of(entries, &money)
       assert_single_currency!
-      entries.sum(BigDecimal(0), &amount)
+      entries.sum(zero, &money)
     end
   end
 end

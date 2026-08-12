@@ -28,9 +28,15 @@ not change values already returned.
 - `Transaction#idempotency_key` for deduplicating repeated and overlapping
   imports, with `idempotency_strategy` saying how much to trust it.
 - `Gizbar::Normalize`, opt-in tidying that the parsing path never calls.
-- `Transaction#original_amount`, `#original_currency` and `#exchange_rate` for a
-  payment that was converted, so `#amount` can stay the booked amount in the
-  account's currency and totals stay addable.
+- `Gizbar::Money`: an amount and its currency, which are never useful apart.
+  Combining across currencies raises rather than returning a number that means
+  nothing, in a caller's arithmetic as much as in this library's. Amounts are
+  never rounded to a currency's minor unit. `Transaction` and `Balance` carry
+  `#money`, keeping `#amount` and `#currency` as delegators; `Statement` totals
+  and `#balance_delta` return Money.
+- `Transaction#original_money` and `#exchange_rate` for a payment that was
+  converted, so `#money` can stay the booked amount in the account's currency
+  and totals stay addable.
 - `Transaction#status` (`:booked` / `:pending`), with `Statement` totals and
   `#balanced?` counting only booked entries.
 - `Gizbar::CurrencyMismatchError`, raised instead of adding amounts in different

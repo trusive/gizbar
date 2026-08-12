@@ -13,8 +13,7 @@ statements = Gizbar.parse(File.read("wyciag.sta"))
 
 statements.each do |statement|
   statement.transactions.each do |entry|
-    puts [entry.date, entry.signed_amount.to_s("F"), entry.currency,
-          entry.counterparty_iban, entry.title].join("  ")
+    puts [entry.date, entry.signed_money, entry.counterparty_iban, entry.title].join("  ")
   end
 end
 ```
@@ -42,7 +41,7 @@ and each statement holds its own entries.
 statement.account_iban      # "PL2210000001000000000000000001"
 statement.period_start      # #<Date 2026-07-01>
 statement.opening_balance   # #<Gizbar::Balance …>
-statement.credit_total      # 0.968178e4
+statement.credit_total      # #<Gizbar::Money 9681.78 PLN>
 statement.transactions      # [#<Gizbar::Transaction …>, …]
 statement.balanced?         # true
 ```
@@ -54,19 +53,40 @@ documented per field; `Gizbar::Transaction.members` lists them all.
 
 Two things are worth knowing before using them.
 
-**Money is `BigDecimal` and amounts are unsigned.** Direction lives in
-`credit_debit`, and `signed_amount` combines the two. Nothing anywhere touches
-`Float`: summing 498 entries of a real statement as `Float` leaves a residue of
-about `2.5e-12`, which is enough to make the statement look unbalanced.
-Interpolating a `BigDecimal` gives `"0.126337e4"` — use `to_s("F")`.
+**Every amount is a `Gizbar::Money`** — a `BigDecimal` and the currency it is
+in, which are never useful apart. Adding across currencies raises instead of
+returning a number that means nothing, and that holds for your arithmetic as
+much as for the library's own:
 
-`amount` is always the **booked** amount, in the account's own currency, so
-totals are always addable. A converted payment keeps what it came from in
-`original_amount`, `original_currency` and `exchange_rate`; a total computed
-across two currencies raises `Gizbar::CurrencyMismatchError` rather than
-returning a number that means nothing. `status` is `:booked` or `:pending`, and
-only booked entries count towards totals and the balance check, because a
-pending one is not in the closing balance yet.
+```ruby
+transactions.sum(Gizbar::Money.zero("PLN"), &:signed_money)   # safe
+```
+
+Amounts are never `Float` and never rounded to a currency's minor unit. Summing
+498 entries of a real statement as `Float` leaves a residue of about `2.5e-12`,
+enough to make the statement look unbalanced; and MT940 never says how many
+decimal places a currency has, so rounding to a guess would mean the balance
+check verifies numbers this library invented.
+
+`money` is always the **booked** amount, in the account's own currency. A
+converted payment keeps what it came from in `original_money`, with the rate
+beside it in `exchange_rate` — a rate is a ratio between two currencies, not an
+amount in one, so it is not part of a Money.
+
+**Direction is not a sign.** Both formats state it categorically — MT940 writes
+`C`/`D`, CAMT.053 writes `CRDT`/`DBIT` — so it lives in `credit_debit`, and
+`signed_money` combines the two for arithmetic. Folding it into the sign would
+lose real information: a statement can open with `:60F:D260701PLN0,00`, a debit
+balance of zero, which as a signed number is indistinguishable from a credit
+balance of zero.
+
+`status` is `:booked` or `:pending`, and only booked entries count towards
+totals and the balance check, because a pending one is not in the closing
+balance yet.
+
+For persistence, `amount` and `currency` remain on `Transaction` and `Balance`
+as plain delegators, so a database column gets a `BigDecimal` and a `String`
+without unwrapping anything.
 
 **Text is verbatim.** Whatever the bank wrote is what comes back, including the
 mid-word truncation and stray spaces that fixed-width formats produce.
@@ -96,7 +116,7 @@ something was computed in floating point.
 begin
   Gizbar.parse(content)
 rescue Gizbar::UnbalancedStatementError => e
-  e.statement.balance_delta   # how far out, as BigDecimal
+  e.statement.balance_delta   # how far out, as Gizbar::Money
   e.statement.transactions    # still there, for inspection
 end
 ```
@@ -136,7 +156,7 @@ They share a `group_key`.
 ```ruby
 statement.transaction_groups.each_value do |legs|
   payment = legs.find { |leg| leg.operation != :transfer_vat }
-  payment.amount           # 0.126337e4 — what the customer paid
+  payment.money            # #<Gizbar::Money 1263.37 PLN> — what the customer paid
   payment.invoice_number   # "FV 0002/2026"
   payment.payer_tax_id     # "1234567890"
 end

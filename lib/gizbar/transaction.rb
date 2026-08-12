@@ -22,23 +22,24 @@ module Gizbar
     # @return [Date] booking date — when the bank recorded it
     :entry_date,
 
-    # @return [BigDecimal] always positive; direction lives in {#credit_debit}.
-    #   Always the *booked* amount — what the account was actually moved by.
-    :amount,
-    # @return [String] ISO 4217 code, always the account's own. MT940 has no
-    #   per-transaction currency and the backend copies the statement's down.
-    #   CAMT.053 has one per entry, and the backend takes the booked amount so
-    #   that this stays the account's currency and totals stay addable.
-    :currency,
+    # @return [Gizbar::Money] always positive; direction lives in {#credit_debit}.
+    #
+    #   Always the *booked* amount — what the account was actually moved by — and
+    #   therefore always in the account's own currency, so that totals across a
+    #   statement can be added at all. MT940 has no per-transaction currency and
+    #   the backend copies the statement's down; CAMT.053 has one per entry, and
+    #   the backend takes the booked figure rather than the instructed one.
+    :money,
     # @return [Symbol] :credit (money in) or :debit (money out)
     :credit_debit,
 
-    # @return [BigDecimal, nil] what the payment was before conversion, when it
-    #   was converted. nil when it was not, and nil for formats that do not say.
-    :original_amount,
-    # @return [String, nil] ISO 4217 code {#original_amount} is in
-    :original_currency,
-    # @return [BigDecimal, nil] the rate applied, when the format supplies one
+    # @return [Gizbar::Money, nil] what the payment was before conversion, when
+    #   it was converted. nil when it was not, and nil for formats that do not
+    #   say. This is where a foreign currency belongs — never in {#money}.
+    :original_money,
+    # @return [BigDecimal, nil] the rate applied, when the format supplies one.
+    #   Not part of a Money: a rate is a ratio between two currencies rather than
+    #   an amount in one, with no direction and nothing to sum.
     :exchange_rate,
 
     # @return [Symbol] :booked or :pending.
@@ -93,9 +94,9 @@ module Gizbar
     :invoice_number,
     # @return [String, nil] the payer's tax identifier, when carried structurally
     :payer_tax_id,
-    # @return [BigDecimal, nil] the tax portion of the payment, when the payment
-    #   declared one
-    :vat_amount,
+    # @return [Gizbar::Money, nil] the tax portion of the payment, when the
+    #   payment declared one
+    :vat_money,
     # @return [Hash{String=>String}] every structured remittance tag the dialect
     #   found, verbatim and unmapped, including ones this contract has no field
     #   for. Always a Hash, empty when there were none. This is what stops a bank
@@ -162,7 +163,18 @@ module Gizbar
 
     def debit? = credit_debit == :debit
 
+    # @return [Gizbar::Money] positive for money in, negative for money out.
+    #   Sum these rather than {#amount}: adding Money across currencies raises
+    #   where adding BigDecimals would quietly produce a number meaning nothing.
+    def signed_money = credit? ? money : -money
+
+    # @return [BigDecimal] the booked amount, unsigned
+    def amount = money.amount
+
+    # @return [String] ISO 4217 code of the booked amount
+    def currency = money.currency
+
     # @return [BigDecimal] positive for money in, negative for money out
-    def signed_amount = credit? ? amount : -amount
+    def signed_amount = signed_money.amount
   end
 end

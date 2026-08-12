@@ -156,8 +156,7 @@ module Gizbar
 
         Balance.new(
           date: field.date,
-          currency: field.currency,
-          amount: decimal(field.data["amount"]),
+          money: Money.new(amount: decimal(field.data["amount"]), currency: field.currency),
           credit_debit: field.data["funds_code"] == "D" ? :debit : :credit
         )
       end
@@ -176,13 +175,12 @@ module Gizbar
         decomposed = dialect.call(details, context)
 
         built = Transaction.new(
-          **context.slice(:date, :amount, :currency, :credit_debit),
+          **context.slice(:date, :money, :credit_debit),
           entry_date: transaction.entry_date || context[:date],
           # MT940 states none of these. It reports a booked amount with no note
           # of what it was converted from, and it has no concept of an entry that
           # is not yet booked.
-          original_amount: nil,
-          original_currency: nil,
+          original_money: nil,
           exchange_rate: nil,
           status: :booked,
           end_to_end_id: nil,
@@ -209,9 +207,9 @@ module Gizbar
 
         {
           date: transaction.date,
-          amount: decimal(amount),
-          currency: currency,
+          money: Money.new(amount: decimal(amount), currency: currency),
           credit_debit: transaction.credit? ? :credit : :debit,
+          currency: currency,
           operation_code: type_code(transaction),
           account_number: account
         }
@@ -247,7 +245,7 @@ module Gizbar
         parts = [
           "gizbar", "idempotency", "v1",
           context[:account_number], context[:date], context[:credit_debit],
-          context[:amount].to_s("F"), context[:currency],
+          context[:money].amount.to_s("F"), context[:money].currency,
           reference || Digest::SHA256.hexdigest(details.to_s)
         ]
 

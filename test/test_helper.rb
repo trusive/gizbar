@@ -19,24 +19,33 @@ module Builders
     File.binread(File.join(FIXTURES, path)).force_encoding(Encoding::UTF_8)
   end
 
+  def money(amount, currency = "PLN")
+    Gizbar::Money.new(amount: BigDecimal(amount.to_s), currency: currency)
+  end
+
   def build_balance(**overrides)
+    amount = overrides.delete(:amount)
+    currency = overrides.delete(:currency)
+    default = money(amount || 0, currency || "PLN")
+
     Gizbar::Balance.new(**{
       date: Date.new(2026, 7, 1),
-      currency: "PLN",
-      amount: BigDecimal("0"),
+      money: default,
       credit_debit: :credit
     }.merge(overrides))
   end
 
   def build_transaction(**overrides)
+    amount = overrides.delete(:amount)
+    currency = overrides.delete(:currency)
+    overrides[:money] ||= money(amount || "100.00", currency || "PLN") if amount || currency
+
     Gizbar::Transaction.new(**{
       date: Date.new(2026, 7, 1),
       entry_date: Date.new(2026, 7, 1),
-      amount: BigDecimal("100.00"),
-      currency: "PLN",
+      money: money("100.00"),
       credit_debit: :credit,
-      original_amount: nil,
-      original_currency: nil,
+      original_money: nil,
       exchange_rate: nil,
       status: :booked,
       operation: :transfer,
@@ -50,7 +59,7 @@ module Builders
       invoice_number: nil,
       payer_tax_id: nil,
       mandate_reference: nil,
-      vat_amount: nil,
+      vat_money: nil,
       remittance_tags: {},
       bank_reference: nil,
       customer_reference: "00000000001",
@@ -92,7 +101,7 @@ module Builders
 
   # Net movement of a set of transactions, signed.
   def net_of(transactions)
-    transactions.sum(BigDecimal(0), &:signed_amount)
+    transactions.sum(Gizbar::Money.zero("PLN"), &:signed_money)
   end
 
   # A balance carrying a signed amount, so tests about something other than
@@ -100,7 +109,7 @@ module Builders
   def balance_for(signed, date: Date.new(2026, 7, 31))
     build_balance(
       date: date,
-      amount: signed.abs,
+      money: signed.abs,
       credit_debit: signed.negative? ? :debit : :credit
     )
   end

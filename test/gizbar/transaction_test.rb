@@ -2,18 +2,18 @@ require "test_helper"
 
 class TransactionTest < Minitest::Test
   def test_amount_is_unsigned_and_direction_is_separate
-    transaction = build_transaction(amount: BigDecimal("1230.00"), credit_debit: :debit)
+    transaction = build_transaction(amount: "1230.00", credit_debit: :debit)
 
     assert_equal BigDecimal("1230.00"), transaction.amount
-    assert_equal BigDecimal("-1230.00"), transaction.signed_amount
+    assert_equal money("-1230.00"), transaction.signed_money
     assert_predicate transaction, :debit?
     refute_predicate transaction, :credit?
   end
 
   def test_credit_signs_positive
-    transaction = build_transaction(amount: BigDecimal("1230.00"), credit_debit: :credit)
+    transaction = build_transaction(amount: "1230.00", credit_debit: :credit)
 
-    assert_equal BigDecimal("1230.00"), transaction.signed_amount
+    assert_equal money("1230.00"), transaction.signed_money
   end
 
   def test_positional_construction_is_refused
@@ -23,11 +23,11 @@ class TransactionTest < Minitest::Test
   end
 
   def test_with_copies_and_overrides
-    original = build_transaction(amount: BigDecimal("10.00"))
-    copy = original.with(amount: BigDecimal("20.00"))
+    original = build_transaction(amount: "10.00")
+    copy = original.with(money: money("20.00"))
 
-    assert_equal BigDecimal("10.00"), original.amount
-    assert_equal BigDecimal("20.00"), copy.amount
+    assert_equal money("10.00"), original.money
+    assert_equal money("20.00"), copy.money
     assert_equal original.idempotency_key, copy.idempotency_key
   end
 

@@ -2,6 +2,7 @@ require "bigdecimal"
 require "digest"
 
 require_relative "base"
+require_relative "../money"
 require_relative "../normalize"
 require_relative "mbank_retail/operation_codes"
 
@@ -130,7 +131,7 @@ module Gizbar
           invoice_number: presence(tags["INV"]),
           payer_tax_id: presence(tags["IDC"]),
           mandate_reference: presence(tags["IDP"]),
-          vat_amount: to_decimal(tags["VAT"]),
+          vat_money: to_money(tags["VAT"], context[:currency]),
           remittance_tags: tags,
           group_key: group_key(tags, context),
           parsed: true
@@ -180,10 +181,10 @@ module Gizbar
         title.to_s.scan(REMITTANCE_TAG).to_h { |tag, value| [tag, value.sub(%r{/+\z}, "")] }
       end
 
-      def to_decimal(value)
-        return nil unless value&.match?(DECIMAL)
+      def to_money(value, currency)
+        return nil unless value&.match?(DECIMAL) && currency
 
-        BigDecimal(value.tr(",", "."))
+        Money.new(amount: BigDecimal(value.tr(",", ".")), currency: currency)
       end
 
       # Legs of one economic event share a key.

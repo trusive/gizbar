@@ -30,7 +30,7 @@ module Gizbar
         invoice_number
         payer_tax_id
         mandate_reference
-        vat_amount
+        vat_money
         remittance_tags
         group_key
         parsed
@@ -94,7 +94,7 @@ module Gizbar
           invoice_number: nil,
           payer_tax_id: nil,
           mandate_reference: nil,
-          vat_amount: nil,
+          vat_money: nil,
           remittance_tags: {},
           group_key: nil,
           parsed: false

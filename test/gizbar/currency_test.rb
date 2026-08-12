@@ -7,10 +7,10 @@ require "test_helper"
 class CurrencyGuardTest < Minitest::Test
   def mixed_statement
     build_statement(transactions: [
-                      build_transaction(amount: BigDecimal("100"), currency: "PLN"),
-                      build_transaction(amount: BigDecimal("50"), currency: "EUR")
+                      build_transaction(amount: "100", currency: "PLN"),
+                      build_transaction(amount: "50", currency: "EUR")
                     ],
-                    closing_balance: build_balance(amount: BigDecimal("150")))
+                    closing_balance: build_balance(amount: "150"))
   end
 
   def test_a_foreign_amount_is_refused_rather_than_added
@@ -40,15 +40,15 @@ class CurrencyGuardTest < Minitest::Test
   def test_a_converted_payment_is_not_a_mismatch
     statement = build_statement(transactions: [
                                   build_transaction(
-                                    amount: BigDecimal("432.10"), currency: "PLN",
-                                    original_amount: BigDecimal("100.00"), original_currency: "EUR",
+                                    money: money("432.10"),
+                                    original_money: money("100.00", "EUR"),
                                     exchange_rate: BigDecimal("4.3210")
                                   )
                                 ])
 
     assert_predicate statement, :balanced?
-    assert_equal BigDecimal("432.10"), statement.credit_total
-    assert_equal BigDecimal("100.00"), statement.transactions.first.original_amount
+    assert_equal money("432.10"), statement.credit_total
+    assert_equal money("100.00", "EUR"), statement.transactions.first.original_money
   end
 end
 
@@ -57,17 +57,17 @@ end
 class EntryStatusTest < Minitest::Test
   def statement_with_a_pending_entry
     build_statement(
-      opening_balance: build_balance(amount: BigDecimal("0")),
-      closing_balance: build_balance(amount: BigDecimal("100")),
+      opening_balance: build_balance(amount: "0"),
+      closing_balance: build_balance(amount: "100"),
       transactions: [
-        build_transaction(amount: BigDecimal("100"), status: :booked),
-        build_transaction(amount: BigDecimal("70"), status: :pending)
+        build_transaction(amount: "100", status: :booked),
+        build_transaction(amount: "70", status: :pending)
       ]
     )
   end
 
   def test_pending_entries_stay_out_of_the_totals
-    assert_equal BigDecimal("100"), statement_with_a_pending_entry.credit_total
+    assert_equal money(100), statement_with_a_pending_entry.credit_total
     assert_predicate statement_with_a_pending_entry, :balanced?
   end
 
@@ -86,11 +86,11 @@ class EntryStatusTest < Minitest::Test
 
   def test_a_foreign_currency_entry_that_is_not_booked_is_not_a_mismatch
     statement = build_statement(
-      opening_balance: build_balance(amount: BigDecimal("0")),
-      closing_balance: build_balance(amount: BigDecimal("100")),
+      opening_balance: build_balance(amount: "0"),
+      closing_balance: build_balance(amount: "100"),
       transactions: [
-        build_transaction(amount: BigDecimal("100"), status: :booked),
-        build_transaction(amount: BigDecimal("70"), currency: "EUR", status: :pending)
+        build_transaction(amount: "100", status: :booked),
+        build_transaction(amount: "70", currency: "EUR", status: :pending)
       ]
     )
 

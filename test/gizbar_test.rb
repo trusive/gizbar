@@ -24,9 +24,9 @@ class GoldenFileTest < Minitest::Test
   end
 
   def test_the_statement_adds_up
-    assert_equal BigDecimal("9681.78"), @statement.credit_total
-    assert_equal BigDecimal("2953.37"), @statement.debit_total
-    assert_equal BigDecimal("6728.41"), @statement.net_total
+    assert_equal money("9681.78"), @statement.credit_total
+    assert_equal money("2953.37"), @statement.debit_total
+    assert_equal money("6728.41"), @statement.net_total
     assert_predicate @statement, :balanced?
   end
 
@@ -90,11 +90,11 @@ class GoldenFileTest < Minitest::Test
     gross = pair.find { |t| t.operation != :transfer_vat }
     tax = pair.find { |t| t.operation == :transfer_vat }
 
-    assert_equal BigDecimal("1263.37"), gross.amount
+    assert_equal money("1263.37"), gross.money
     assert_predicate gross, :credit?
-    assert_equal BigDecimal("236.24"), tax.amount
+    assert_equal money("236.24"), tax.money
     assert_predicate tax, :debit?
-    assert_equal gross.vat_amount, tax.amount
+    assert_equal gross.vat_money, tax.money
     assert_equal "FV 0002/2026", gross.invoice_number
   end
 
@@ -112,7 +112,7 @@ class GoldenFileTest < Minitest::Test
   # street. It is reported as written rather than repaired, and it is the reason
   # to match on the account rather than the name.
   def test_a_name_too_long_for_its_slots_is_reported_as_written
-    entry = @statement.transactions.find { |t| t.amount == BigDecimal("1294.69") }
+    entry = @statement.transactions.find { |t| t.money == money("1294.69") }
 
     assert_equal "WIELKIE PRZEDSIĘBIORSTWO HANDLOWE SPÓŁKA AKCYJNA UL. N",
                  entry.counterparty_name

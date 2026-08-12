@@ -28,8 +28,8 @@ class Mt940Test < Minitest::Test
   end
 
   def test_reads_the_balances_and_the_period
-    assert_equal BigDecimal("0"), statement.opening_balance.amount
-    assert_equal BigDecimal("6728.41"), statement.closing_balance.amount
+    assert_equal money(0), statement.opening_balance.money
+    assert_equal money("6728.41"), statement.closing_balance.money
     assert_equal "PLN", statement.currency
     assert_equal Date.new(2026, 7, 1), statement.period_start
     assert_equal Date.new(2026, 7, 31), statement.period_end
@@ -37,6 +37,7 @@ class Mt940Test < Minitest::Test
   end
 
   def test_amounts_are_bigdecimal_not_float
+    assert_kind_of Gizbar::Money, statement.transactions.first.money
     assert_kind_of BigDecimal, statement.transactions.first.amount
     assert_kind_of BigDecimal, statement.opening_balance.amount
   end
@@ -111,7 +112,7 @@ class Mt940Test < Minitest::Test
       Gizbar.parse(fixture("mbank_retail/unbalanced.sta"))
     end
 
-    assert_equal BigDecimal("100.00"), error.statement.balance_delta
+    assert_equal money("100.00"), error.statement.balance_delta
     assert_equal 11, error.statement.transactions.size
   end
 
