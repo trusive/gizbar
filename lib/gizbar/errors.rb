@@ -80,6 +80,10 @@ module Gizbar
   # read backwards; a delta of a few units in the last decimal place means
   # something computed in floating point instead of BigDecimal.
   #
+  # A delta of twice the *net movement* is a different animal, and the message
+  # says so: every entry is present and the two balances are wrong. See
+  # {Gizbar::Statement#balances_inverted?}.
+  #
   # The statement is attached so it can be inspected without needing a second,
   # non-validating entry point.
   class UnbalancedStatementError < Error
@@ -95,7 +99,20 @@ module Gizbar
 
     def build_message(statement)
       "Statement #{statement.number.inspect} for #{statement.account_number.inspect} " \
-        "does not balance: #{arithmetic(statement)} (delta #{statement.balance_delta})"
+        "does not balance: #{arithmetic(statement)} (delta #{statement.balance_delta})" \
+        "#{inverted_note(statement)}"
+    end
+
+    # Naming the case is worth a sentence, because the obvious reading of a
+    # large delta - an entry went missing - sends someone looking through
+    # thousands of them for one that is not there.
+    def inverted_note(statement)
+      return "" unless statement.balances_inverted?
+
+      ". The balances move by exactly the opposite of the entries, so every entry is " \
+        "present and the pair of balances is wrong: either both C/D markers are " \
+        "inverted, or the two balances were written into each other's slots. Which " \
+        "of the two it is does not follow from the arithmetic - ask the bank"
     end
 
     def arithmetic(statement)

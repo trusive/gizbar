@@ -127,6 +127,29 @@ module Gizbar
       balance_delta.zero?
     end
 
+    # @return [Gizbar::Money] how far the balances say the account moved over
+    #   the period, which on a sound statement is {#net_total}
+    def claimed_movement
+      closing_balance.signed_money - opening_balance.signed_money
+    end
+
+    # @return [Boolean] whether the balances move by the exact opposite of the
+    #   entries.
+    #
+    # Worth singling out because it says which end is wrong. A delta of one
+    # entry's amount means an entry was lost; this means every entry is
+    # present and the pair of balances is wrong, so no amount of looking for a
+    # missing transaction will find anything. Seen from a real mBank export
+    # whose `:60F:`/`:62F:` markers disagreed with its own entries.
+    #
+    # It does not say which repair is right, because arithmetic cannot: both
+    # balances carrying the wrong C/D marker, and the two being written into
+    # each other's slots, negate the pair identically and produce different
+    # balances. Only the bank can say which.
+    def balances_inverted?
+      !balanced? && claimed_movement == -net_total
+    end
+
     # @return [Float] {#unparsed_count} over the number of entries, 0.0 on an
     #   empty statement
     def unparsed_ratio

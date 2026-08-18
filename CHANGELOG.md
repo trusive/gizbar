@@ -19,6 +19,10 @@ not change values already returned.
   only.
 - `Statement#balanced?` and `Gizbar::UnbalancedStatementError`, raised rather
   than warned so a statement that lost an entry cannot be booked.
+- `Statement#claimed_movement` and `Statement#balances_inverted?`, separating a
+  statement whose balances move the opposite way to its entries from one that
+  lost an entry. `UnbalancedStatementError` says which it is looking at, because
+  the two send an operator looking in different places.
 - MT940 backend over `cmxl`, loaded only when MT940 is read.
 - `:mbank_retail` dialect: subfield decomposition, an operation code table
   generated from mBank's own list with description-based classification behind

@@ -23,4 +23,25 @@ class UnbalancedStatementErrorTest < Minitest::Test
   def test_is_rescuable_as_a_gizbar_error
     assert_kind_of Gizbar::Error, @error
   end
+
+  # A delta this size reads as a lost entry, and saying nothing would send
+  # someone through the entries looking for one that is not missing.
+  def test_message_names_an_inverted_pair_of_balances
+    statement = build_statement(
+      opening_balance: build_balance(amount: BigDecimal("381492.21"), credit_debit: :debit),
+      closing_balance: build_balance(amount: BigDecimal("633057.38"), credit_debit: :credit),
+      transactions: [build_transaction(amount: BigDecimal("1014549.59"), credit_debit: :debit)]
+    )
+
+    message = Gizbar::UnbalancedStatementError.new(statement).message
+
+    assert_match(/opposite of the entries/, message)
+    assert_match(/every entry is present/, message)
+  end
+
+  # The plain unbalanced case says nothing about inversion, because it is not
+  # what happened.
+  def test_message_stays_quiet_when_the_pair_is_not_inverted
+    refute_match(/opposite of the entries/, @error.message)
+  end
 end

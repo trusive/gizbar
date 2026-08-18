@@ -21,6 +21,70 @@ class StatementTest < Minitest::Test
     assert_predicate statement, :balanced?
   end
 
+  # The signature of the real mBank export this was written for: 1625 entries,
+  # every one of them present, and a pair of balances that says the account
+  # moved 1 014 549,59 the other way. A delta of twice the movement can only
+  # come from the balances, so the message must not send anyone hunting for a
+  # transaction that is not missing.
+  def test_reports_balances_that_move_the_opposite_way_to_the_entries
+    statement = build_statement(
+      opening_balance: build_balance(amount: "381492.21", credit_debit: :debit),
+      closing_balance: build_balance(amount: "633057.38", credit_debit: :credit),
+      transactions: [build_transaction(amount: "1014549.59", credit_debit: :debit)]
+    )
+
+    refute_predicate statement, :balanced?
+    assert_predicate statement, :balances_inverted?
+    assert_equal money("1014549.59"), statement.claimed_movement
+    assert_equal money("-2029099.18"), statement.balance_delta
+  end
+
+  # Flipping both markers and swapping the two balances between their slots
+  # negate the pair identically, so both make the statement add up - and they
+  # leave different balances behind. That is why this reports the fault and
+  # does not repair it.
+  def test_either_repair_of_an_inverted_pair_balances
+    entries = [build_transaction(amount: "1014549.59", credit_debit: :debit)]
+
+    markers_flipped = build_statement(
+      opening_balance: build_balance(amount: "381492.21", credit_debit: :credit),
+      closing_balance: build_balance(amount: "633057.38", credit_debit: :debit),
+      transactions: entries
+    )
+    slots_swapped = build_statement(
+      opening_balance: build_balance(amount: "633057.38", credit_debit: :credit),
+      closing_balance: build_balance(amount: "381492.21", credit_debit: :debit),
+      transactions: entries
+    )
+
+    assert_predicate markers_flipped, :balanced?
+    assert_predicate slots_swapped, :balanced?
+    refute_equal markers_flipped.closing_balance.signed_money, slots_swapped.closing_balance.signed_money
+  end
+
+  # A lost entry is the other reading of a large delta, and the one this must
+  # not be confused with.
+  def test_a_dropped_entry_is_not_an_inverted_pair
+    statement = build_statement(
+      opening_balance: build_balance(amount: "0", credit_debit: :credit),
+      closing_balance: build_balance(amount: "150.00", credit_debit: :credit),
+      transactions: [build_transaction(amount: "100.00", credit_debit: :credit)]
+    )
+
+    refute_predicate statement, :balanced?
+    refute_predicate statement, :balances_inverted?
+  end
+
+  def test_a_statement_that_adds_up_is_never_inverted
+    statement = build_statement(
+      opening_balance: build_balance(amount: "0", credit_debit: :debit),
+      closing_balance: build_balance(amount: "0", credit_debit: :debit),
+      transactions: []
+    )
+
+    refute_predicate statement, :balances_inverted?
+  end
+
   def test_balances_when_the_arithmetic_holds
     statement = build_statement(
       opening_balance: build_balance(amount: "100.00", credit_debit: :credit),
