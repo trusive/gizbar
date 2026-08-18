@@ -208,11 +208,25 @@ module Gizbar
         {
           date: transaction.date,
           money: Money.new(amount: decimal(amount), currency: currency),
-          credit_debit: transaction.credit? ? :credit : :debit,
+          credit_debit: credit_debit(transaction),
           currency: currency,
           operation_code: type_code(transaction),
           account_number: account
         }
+      end
+
+      # The mark on :61: can carry a prefix: R for a reversal, E for an entry
+      # only expected. E leaves the direction alone, R turns it round - undoing
+      # a credit takes the money back out, and undoing a debit puts it back in.
+      # cmxl reads the mark by substring, so it answers RC as a credit and RD as
+      # a debit, which is inverted for the one prefix that changes the answer.
+      #
+      # Booking a reversed payment as an incoming one is the kind of mistake
+      # that settles an invoice with money that went back to the customer.
+      def credit_debit(transaction)
+        credit = transaction.credit?
+        credit = !credit if transaction.reversal?
+        credit ? :credit : :debit
       end
 
       def type_code(transaction)

@@ -52,3 +52,13 @@ not change values already returned.
 - `Transaction#purpose_code`, `#mandate_reference` and `#end_to_end_id`. The
   first two are read from mBank's `/PURP/` and `/IDP/` tags today; the third
   waits for a format that supplies one.
+
+### Fixed
+
+- MT940 reversals moved money the wrong way. The letter in `RC`/`RD` names the
+  entry being undone, not the direction of this one: undoing a credit takes the
+  money back out, undoing a debit puts it back in. cmxl reads the mark by
+  substring and answers `RC` as a credit, which booked a refund as an incoming
+  payment - money already returned to the customer, offered to settle an
+  invoice. `Statement#balanced?` caught it as twice the reversed amount rather
+  than letting it through, so no statement carrying one was ever imported.

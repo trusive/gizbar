@@ -69,6 +69,29 @@ class Mt940Test < Minitest::Test
     assert_equal "8327000000000001", entry.bank_reference
   end
 
+  # MT940 marks a reversal RC or RD, and the letter after the R is the entry
+  # being undone, not the direction of this one. Undoing a credit takes the
+  # money back out; undoing a debit puts it back in. Reading the C in RC books
+  # a refund as an incoming payment - money that has gone back to the customer,
+  # offered to settle an invoice.
+  def test_a_reversal_moves_money_the_opposite_way_to_the_letter_in_its_mark
+    entries = Gizbar.parse(fixture("generic/reversals.sta")).first.transactions
+
+    assert_equal %i[credit debit debit credit], entries.map(&:credit_debit)
+    assert_equal [false, true, false, true], entries.map(&:reversal?)
+  end
+
+  # The arithmetic is what makes the previous test more than an assertion about
+  # our own opinion: these balances are the bank's, and they only add up when
+  # the reversals are read this way. Getting it backwards leaves the statement
+  # out by twice the two reversed amounts.
+  def test_a_statement_with_reversals_balances
+    statement = Gizbar.parse(fixture("generic/reversals.sta")).first
+
+    assert_predicate statement, :balanced?
+    assert_equal money("230.00", "EUR"), statement.net_total
+  end
+
   def test_carries_provenance_on_every_entry
     entry = statement.transactions.first
 
