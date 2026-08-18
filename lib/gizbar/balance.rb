@@ -40,5 +40,10 @@ module Gizbar
 
     # @return [BigDecimal] positive when in credit, negative when overdrawn
     def signed_amount = signed_money.amount
+
+    # @return [Gizbar::Balance] the same balance read the other way round, for a
+    #   file whose markers are the wrong way round. The amount is untouched:
+    #   only which side of the account it falls on changes.
+    def inverted = with(credit_debit: credit? ? :debit : :credit)
   end
 end

@@ -166,4 +166,69 @@ class ParseTest < Minitest::Test
     assert_predicate statement, :balanced?
     assert_equal 11, statement.transactions.map(&:idempotency_key).uniq.size
   end
+
+  # mBank's retail export writes D where an account is in funds and C where it
+  # is overdrawn. Every entry in such a file is correct; only its first and last
+  # line are wrong, and the tell is a delta of exactly twice the net movement.
+  #
+  # The fixture opened at 1000,00, took in 500,00, paid out 880,00 and closed at
+  # 620,00 - written with both markers the wrong way round.
+  def test_refuses_an_inverted_pair_of_balances_by_default
+    error = assert_raises(Gizbar::UnbalancedStatementError) do
+      Gizbar.parse(fixture("mbank_retail/inverted_balances.sta"))
+    end
+
+    assert_predicate error.statement, :balances_inverted?
+    assert_equal money("-760.00"), error.statement.balance_delta
+  end
+
+  def test_reads_an_inverted_pair_the_other_way_round_when_asked
+    statement = Gizbar.parse(fixture("mbank_retail/inverted_balances.sta"),
+                             correct_inverted_balances: true).first
+
+    assert_predicate statement, :balanced?
+    assert_equal money("1000.00"), statement.opening_balance.signed_money
+    assert_equal money("620.00"), statement.closing_balance.signed_money
+  end
+
+  # The corrected balances are this library's reading, not the bank's, and
+  # anything storing them has to be able to tell the difference.
+  def test_says_when_it_corrected_the_balances
+    corrected = Gizbar.parse(fixture("mbank_retail/inverted_balances.sta"),
+                             correct_inverted_balances: true).first
+    sound = Gizbar.parse(fixture("mbank_retail/statement.sta")).first
+
+    assert corrected.balances_corrected
+    refute sound.balances_corrected
+  end
+
+  # The option is not a way to stop caring whether a statement adds up. A delta
+  # that is anything other than twice the movement can still be a lost entry,
+  # and that has to keep failing.
+  def test_still_refuses_a_statement_that_is_merely_unbalanced
+    assert_raises(Gizbar::UnbalancedStatementError) do
+      Gizbar.parse(fixture("mbank_retail/unbalanced.sta"), correct_inverted_balances: true)
+    end
+  end
+
+  # A sound statement must come through untouched whatever the option says,
+  # because the correction is reached only from balances_inverted?, which no
+  # sound statement satisfies.
+  def test_leaves_a_sound_statement_alone
+    with_option = Gizbar.parse(fixture("mbank_retail/statement.sta"), correct_inverted_balances: true).first
+    without = Gizbar.parse(fixture("mbank_retail/statement.sta")).first
+
+    assert_equal without.opening_balance, with_option.opening_balance
+    assert_equal without.closing_balance, with_option.closing_balance
+    refute with_option.balances_corrected
+  end
+
+  # Entries are evidence, not opinion: the correction is about the two balance
+  # lines and must never touch what the bank said the money did.
+  def test_never_touches_the_entries
+    corrected = Gizbar.parse(fixture("mbank_retail/inverted_balances.sta"),
+                             correct_inverted_balances: true).first
+
+    assert_equal [money("500.00"), money("-880.00")], corrected.transactions.map(&:signed_money)
+  end
 end

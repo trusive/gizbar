@@ -95,6 +95,7 @@ module Builders
       source_dialect: :mbank_retail,
       gizbar_version: Gizbar::VERSION,
       unparsed_count: 0,
+      balances_corrected: false,
       raw: ":20:MT940"
     }.merge(overrides))
   end

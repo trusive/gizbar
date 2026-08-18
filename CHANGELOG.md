@@ -53,6 +53,17 @@ not change values already returned.
   first two are read from mBank's `/PURP/` and `/IDP/` tags today; the third
   waits for a format that supplies one.
 
+- `Gizbar.parse(correct_inverted_balances: true)`, opt-in, for a statement whose
+  two balances move by the exact opposite of its entries. It reads their C/D
+  markers the other way round so the statement adds up, sets
+  `Statement#balances_corrected`, and never touches the entries. Off by default,
+  because it is this library deciding what a bank meant; it can only fire on a
+  file that already contradicts itself, and a delta that is anything other than
+  twice the net movement still fails. Written for mBank's retail export, which
+  writes `D` where an account is in funds and `C` where it is overdrawn.
+- `Statement#balances_corrected`, so a caller can tell a balance this library
+  reinterpreted from one the bank sent.
+
 ### Fixed
 
 - MT940 reversals moved money the wrong way. The letter in `RC`/`RD` names the

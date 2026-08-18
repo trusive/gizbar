@@ -38,6 +38,19 @@ module Gizbar
     #   compare.
     # @param encoding [String, nil] the input's encoding when it is not UTF-8.
     #   Say so rather than leaving it out — it is never guessed.
+    # @param correct_inverted_balances [Boolean] accept a statement whose two
+    #   balances move by the exact opposite of its entries, reading their C/D
+    #   markers the other way round so that it adds up.
+    #
+    #   Off by default, because it is this library deciding what a bank meant.
+    #   It is narrow: it can only fire on a file that already contradicts
+    #   itself, it never touches a sound one, and a statement it corrects says
+    #   so through {Gizbar::Statement#balances_corrected}. mBank's retail export
+    #   writes D where an account is in funds and C where it is overdrawn, which
+    #   is what this exists for; every entry in those files is correct and only
+    #   the first and last line of the statement are wrong.
+    #
+    #   The entries are never touched, whatever this is set to.
     #
     # @return [Array<Gizbar::Statement>] one per statement in the file. Files
     #   holding a month of daily statements contain many.
@@ -52,12 +65,15 @@ module Gizbar
     # @raise [Gizbar::UnknownFormatError] when the input matches no known format
     # @raise [Gizbar::MalformedInputError] when the format is recognised but the
     #   input is structurally broken
-    def parse(input, format: :auto, dialect: :auto, encoding: nil)
+    def parse(input, format: :auto, dialect: :auto, encoding: nil, correct_inverted_balances: false)
       backend = backend_for(format, input).new(dialect: dialect)
       statements = backend.call(input, encoding: encoding)
 
-      statements.each do |statement|
+      statements.map do |statement|
+        statement = statement.with_balances_corrected if correct_inverted_balances && statement.balances_inverted?
         raise UnbalancedStatementError, statement unless statement.balanced?
+
+        statement
       end
     end
 

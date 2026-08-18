@@ -66,6 +66,14 @@ module Gizbar
     #   Float this contract produces.
     :unparsed_count,
 
+    # @return [Boolean] true when this library flipped the two balance markers
+    #   because the file's pair was inverted — see {#balances_inverted?} and
+    #   `Gizbar.parse(correct_inverted_balances: true)`.
+    #
+    #   These balances are then this library's reading, not the bank's. Anything
+    #   storing or showing them owes the reader that distinction.
+    :balances_corrected,
+
     # @return [String] the slice of the input this statement was built from
     :raw
   ) do
@@ -125,6 +133,20 @@ module Gizbar
     # @return [Boolean] whether the statement's own arithmetic holds
     def balanced?
       balance_delta.zero?
+    end
+
+    # @return [Gizbar::Statement] the same statement with both balance markers
+    #   turned round, which is what makes an inverted pair add up.
+    #
+    # Only ever reached through `Gizbar.parse(correct_inverted_balances: true)`,
+    # and only on a statement that already contradicts itself. A sound statement
+    # cannot arrive here: {#balances_inverted?} is false for every one of them.
+    def with_balances_corrected
+      with(
+        opening_balance: opening_balance.inverted,
+        closing_balance: closing_balance.inverted,
+        balances_corrected: true
+      )
     end
 
     # @return [Gizbar::Money] how far the balances say the account moved over

@@ -115,6 +115,7 @@ module Gizbar
           source_dialect: dialect.class.dialect_name,
           gizbar_version: VERSION,
           unparsed_count: unparsed_count(built),
+          balances_corrected: false,
           raw: statement.source
         )
       end
